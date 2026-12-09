@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amber Pet Products — Wholesale Billing, Inventory & Party Ledger</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #invoicePrintArea, #invoicePrintArea * { visibility: visible; }
+            #invoicePrintArea {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 20px;
+                box-shadow: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col md:flex-row">
+
+    <div id="toastBox" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- AUTHENTICATION GATE -->
+    <div id="authGateOverlay" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 my-auto">
+            <div class="bg-slate-900 p-6 text-white text-center space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 flex items-center justify-center font-extrabold text-2xl mx-auto shadow-lg shadow-amber-500/30">
+                    <i class="fa-solid fa-paw"></i>
+                </div>
+                <h1 class="text-xl font-extrabold tracking-tight">Amber Pet Products</h1>
+                <p class="text-xs text-amber-400 font-medium">Wholesale Billing, Inventory & Party Ledger</p>
+            </div>
+
+            <div class="grid grid-cols-2 bg-slate-100 p-1.5 m-5 mb-0 rounded-xl border border-slate-200">
+                <button type="button" id="authTabLogin" onclick="switchAuthTab('login')" class="py-2.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">
+                    <i class="fa-solid fa-right-to-bracket mr-1.5 text-amber-600"></i> Login
+                </button>
+                <button type="button" id="authTabRegister" onclick="switchAuthTab('register')" class="py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                    <i class="fa-solid fa-user-plus mr-1.5 text-emerald-600"></i> Create Account
+                </button>
+            </div>
+
+            <form id="loginForm" onsubmit="handleAccountLogin(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Registered Mobile Number *</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-phone absolute left-3.5 top-3.5 text-slate-400 text-xs"></i>
+                        <input type="tel" id="loginMobileInput" required placeholder="Enter 10-digit mobile number" maxlength="15" class="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Password *</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-xs"></i>
+                        <input type="password" id="loginPasswordInput" required placeholder="Enter your password" class="w-full pl-9 pr-10 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 outline-none">
+                        <button type="button" onclick="togglePasswordVisibility('loginPasswordInput', this)" class="absolute right-3 top-3 text-slate-400 hover:text-slate-700 text-xs">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-slate-600 font-medium">
+                        <input type="checkbox" id="rememberSessionCheck" checked class="accent-amber-500 rounded">
+                        <span>Keep me logged in</span>
+                    </label>
+                    <span id="authCloudStatusBadge" class="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                        <i class="fa-solid fa-database"></i> Ready
+                    </span>
+                </div>
+                <button type="submit" id="loginSubmitBtn" class="w-full py-3.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl shadow-lg shadow-amber-500/20 text-sm flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-unlock-keyhole"></i> Login & Open Business Ledger
+                </button>
+            </form>
+
+            <form id="registerForm" onsubmit="handleAccountRegister(event)" class="hidden p-6 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Owner / Business Name *</label>
+                    <input type="text" id="regOwnerNameInput" required placeholder="e.g. Amber Pet Products" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Mobile Number *</label>
+                    <input type="tel" id="regMobileInput" required placeholder="Enter 10-digit mobile number" maxlength="15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Create Password *</label>
+                        <input type="password" id="regPasswordInput" required minlength="4" placeholder="Min 4 chars" class="w-full px-3.5 py-2.<!-- FIREBASE CLOUD PERSISTENCE BRIDGE -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.cloudBridge = {
+            ready: false,
+            db: null,
+            auth: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'amber-pet-products-app',
+            unsubscribeLedger: null,
+
+            async init() {
+                try {
+                    if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                        this.updateStatus(false);
+                        return;
+                    }
+                    const firebaseConfig = typeof __firebase_config === 'string'
+                        ? JSON.parse(__firebase_config)
+                        : __firebase_config;
+
+                    const app = initializeApp(firebaseConfig);
+                    this.auth = getAuth(app);
+                    this.db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(this.auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(this.auth);
+                    }
+
+                    this.ready = true;
+                    this.updateStatus(true);
+                    if (typeof window.onCloudReady === 'function') {
+                        window.onCloudReady();
+                    }
+                } catch (err) {
+                    this.ready = false;
+                    this.updateStatus(false);
+                }
+            },
+
+            updateStatus(isOnline) {
+                const badge = document.getElementById('authCloudStatusBadge');
+                const pill = document.getElementById('headerCloudSyncPill');
+                const modeText = document.getElementById('storageModeText');
+                if (isOnline) {
+                    if (badge) badge.innerHTML = `<i class="fa-solid fa-cloud"></i> Cloud Sync Ready`;
+                    if (pill) {
+                        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1';
+                        pill.innerHTML = `<i class="fa-solid fa-cloud"></i> Cloud Synced`;
+                    }
+                    if (modeText) modeText.textContent = 'Cloud Synced (Auto-Saved)';
+                } else {
+                    if (badge) badge.innerHTML = `<i class="fa-solid fa-database"></i> Device Storage Ready`;
+                    if (pill) {
+                        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1';
+                        pill.innerHTML = `<i class="fa-solid fa-hard-drive"></i> Saved on Device`;
+                    }
+                    if (modeText) modeText.textContent = 'Saved on Device';
+                }
+            },
+
+            async getCloudAccount(mobile) {
+                if (!this.ready || !this.db || !this.auth?.currentUser) return null;
+                try {
+                    const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'amber_accounts', mobile);
+                    const snap = await getDoc(ref);
+                    return snap.exists() ? snap.data() : null;
+                } catch (e) {
+                    return null;
+                }
+            },
+
+            async saveCloudAccount(mobile, accountObj) {
+                if (!this.ready || !this.db || !this.auth?.currentUser) return false;
+                try {
+                    const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'amber_accounts', mobile);
+                    await setDoc(ref, accountObj, { merge: true });
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            },
+
+            async saveCloudLedger(mobile, ledgerData) {
+                if (!this.ready || !this.db || !this.auth?.currentUser) return false;
+                try {
+                    const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'amber_ledgers', mobile);
+                    await setDoc(ref, {
+                        products: ledgerData.products || [],
+                        parties: ledgerData.parties || [],
+                        invoices: ledgerData.invoices || [],
+                        updatedAt: Date.now()
+                    });
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            },
+
+            subscribeCloudLedger(mobile, onDataCallback) {
+                if (this.unsubscribeLedger) {
+                    this.unsubscribeLedger();
+                    this.unsubscribeLedger = null;
+                }
+                if (!this.ready || !this.db || !this.auth?.currentUser) return;
+                try {
+                    const ref = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'amber_ledgers', mobile);
+                    this.unsubscribeLedger = onSnapshot(ref, (snap) => {
+                        if (snap.exists()) {
+                            onDataCallback(snap.data());
+                        }
+                    }, () => {
+                        this.updateStatus(false);
+                    });
+                } catch (e) {}
+            }
+        };
+
+        window.cloudBridge.init();
+    </script>
+
+    <!-- MAIN APPLICATION JAVASCRIPT -->
+    <script>
+        const ACCOUNTS_LOCAL_KEY = 'amber_pet_accounts_registry_v1';
+        const SESSION_LOCAL_KEY = 'amber_pet_active_session_v1';
+        const LEDGER_PREFIX = 'amber_pet_ledger_';
+
+        let currentUserSession = null;
+        let isApplyingRemoteSync = false;
+
+        const safeStorage = {
+            memoryMap: {},
+            available: true,
+            getItem(key) {
+                try {
+                    const val = window.localStorage.getItem(key);
+                    this.available = true;
+                    return val;
+                } catch (err) {
+                    this.available = false;
+                    return this.memoryMap[key] ?? null;
+                }
+            },
+            setItem(key, value) {
+                this.memoryMap[key] = value;
+                try {
+                    window.localStorage.setItem(key, value);
+                    this.available = true;
+                } catch (err) {
+                    this.available = false;
+                }
+            },
+            removeItem(key) {
+                delete this.memoryMap[key];
+                try {
+                    window.localStorage.removeItem(key);
+                } catch (err) {}
+            }
+        };
+
+        function normalizeMobile(raw) {
+            return String(raw || '').replace(/\D/g, '');
+        }
+
+        function hashPasswordSimple(pw) {
+            const str = 'AMBER_PET_' + String(pw || '');
+            let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+            for (let i = 0; i < str.length; i++) {
+                const ch = str.charCodeAt(i);
+                h1 = Math.imul(h1 ^ ch, 2654435761);
+                h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+        }
+
+        function getLocalAccountsMap() {
+            try {
+                const raw = safeStorage.getItem(ACCOUNTS_LOCAL_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveLocalAccountRecord(mobile, record) {
+            const map = getLocalAccountsMap();
+            map[mobile] = record;
+            safeStorage.setItem(ACCOUNTS_LOCAL_KEY, JSON.stringify(map));
+        }
+
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('loginForm');
+            const regForm = document.getElementById('registerForm');
+            const tabLogin = document.getElementById('authTabLogin');
+            const tabReg = document.getElementById('authTabRegister');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                tabLogin.className = 'py-2.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition';
+                tabReg.className = 'py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                tabReg.className = 'py-2.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition';
+                tabLogin.className = 'py-2.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+            }
+        }
+
+        function togglePasswordVisibility(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                btn.innerHTML = `<i class="fa-solid fa-eye-slash"></i>`;
+            } else {
+                inp.type = 'password';
+                btn.innerHTML = `<i class="fa-solid fa-eye"></i>`;
+            }
+        }
+
+        async function handleAccountRegister(e) {
+            e.preventDefault();
+            const ownerName = (document.getElementById('regOwnerNameInput').value || '').trim();
+            const mobile = normalizeMobile(document.getElementById('regMobileInput').value);
+            const pw = document.getElementById('regPasswordInput').value;
+            const confirmPw = document.getElementById('regConfirmPasswordInput').value;
+
+            if (!ownerName) { showToast('Please enter Owner / Business Name.', 'error'); return; }
+            if (mobile.length < 10) { showToast('Please enter a valid 10-digit Mobile Number.', 'error'); return; }
+            if (pw.length < 4) { showToast('Password must be at least 4 characters.', 'error'); return; }
+            if (pw !== confirmPw) { showToast('Password and Confirm Password do not match.', 'error'); return; }
+
+            const btn = document.getElementById('registerSubmitBtn');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Creating Account...`;
+
+            try {
+                const localMap = getLocalAccountsMap();
+                let existing = localMap[mobile] || null;
+                if (!existing && window.cloudBridge?.ready) {
+                    existing = await window.cloudBridge.getCloudAccount(mobile);
+                }
+
+                if (existing) {
+                    showToast('This Mobile Number is already registered. Please Login.', 'error');
+                    switchAuthTab('login');
+                    document.getElementById('loginMobileInput').value = mobile;
+                    return;
+                }
+
+                const accountRecord = {
+                    mobile,
+                    ownerName,
+                    passwordHash: hashPasswordSimple(pw),
+                    createdAt: Date.now()
+                };
+
+                saveLocalAccountRecord(mobile, accountRecord);
+                if (window.cloudBridge?.ready) {
+                    await window.cloudBridge.saveCloudAccount(mobile, accountRecord);
+                    await window.cloudBridge.saveCloudLedger(mobile, createBlankData());
+                }
+
+                await activateUserSession(accountRecord, true);
+                showToast(`Welcome ${ownerName}! Your account is ready.`);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-circle-check"></i> Create Account & Start`;
+            }
+        }
+
+        async function handleAccountLogin(e) {
+            e.preventDefault();
+            const mobile = normalizeMobile(document.getElementById('loginMobileInput').value);
+            const pw = document.getElementById('loginPasswordInput').value;
+            const remember = document.getElementById('rememberSessionCheck').checked;
+
+            if (mobile.length < 10) { showToast('Please enter a valid 10-digit Mobile Number.', 'error'); return; }
+
+            const btn = document.getElementById('loginSubmitBtn');
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Verifying...`;
+
+            try {
+                const localMap = getLocalAccountsMap();
+                let account = localMap[mobile] || null;
+
+                if (window.cloudBridge?.ready) {
+                    const cloudAcc = await window.cloudBridge.getCloudAccount(mobile);
+                    if (cloudAcc) {
+                        account = cloudAcc;
+                        saveLocalAccountRecord(mobile, cloudAcc);
+                    }
+                }
+
+                if (!account) { showToast('Mobile number not found. Please Create Account first.', 'error'); return; }
+                if (account.passwordHash !== hashPasswordSimple(pw)) { showToast('Incorrect Password. Please try again.', 'error'); return; }
+
+                await activateUserSession(account, remember);
+                showToast(`Logged in as ${account.ownerName} (${mobile})`);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-unlock-keyhole"></i> Login & Open Business Ledger`;
+            }
+        }
+
+        async function activateUserSession(account, remember = true) {
+            currentUserSession = { mobile: account.mobile, ownerName: account.ownerName };
+            if (remember) safeStorage.setItem(SESSION_LOCAL_KEY, JSON.stringify(currentUserSession));
+            else safeStorage.removeItem(SESSION_LOCAL_KEY);
+
+            appData = loadLedgerForMobile(account.mobile);
+
+            const badge = document.getElementById('sidebarLoggedAccountBadge');
+            if (badge) badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${escapeHTML(account.mobile)}`;
+            const subtext = document.getElementById('sidebarOwnerSubtext');
+            if (subtext) subtext.textContent = `${account.ownerName} (${account.mobile})`;
+
+            document.getElementById('authGateOverlay').classList.add('hidden');
+            refreshAllUI();
+            initBillingForm();
+
+            if (window.cloudBridge?.ready) {
+                window.cloudBridge.subscribeCloudLedger(account.mobile, (remoteLedger) => {
+                    isApplyingRemoteSync = true;
+                    appData = {
+                        products: Array.isArray(remoteLedger.products) ? remoteLedger.products : [],
+                        parties: Array.isArray(remoteLedger.parties) ? remoteLedger.parties : [],
+                        invoices: Array.isArray(remoteLedger.invoices) ? remoteLedger.invoices : []
+                    };
+                    safeStorage.setItem(LEDGER_PREFIX + account.mobile, JSON.stringify(appData));
+                    refreshAllUI();
+                    isApplyingRemoteSync = false;
+                });
+            }
+        }
+
+        function logoutAccount() {
+            if (window.cloudBridge?.unsubscribeLedger) window.cloudBridge.unsubscribeLedger();
+            currentUserSession = null;
+            safeStorage.removeItem(SESSION_LOCAL_KEY);
+            appData = createBlankData();
+            billRows = [];
+            clearBillPartySelection();
+            document.getElementById('loginPasswordInput').value = '';
+            document.getElementById('authGateOverlay').classList.remove('hidden');
+            showToast('Logged out safely.');
+        }
+
+        function openChangePasswordModal() {
+            if (!currentUserSession) return;
+            document.getElementById('cpCurrentInput').value = '';
+            document.getElementById('cpNewInput').value = '';
+            document.getElementById('cpConfirmInput').value = '';
+            openModal('changePasswordModal');
+        }
+
+        async function handleChangePassword(e) {
+            e.preventDefault();
+            if (!currentUserSession) return;
+            const curPw = document.getElementById('cpCurrentInput').value;
+            const newPw = document.getElementById('cpNewInput').value;
+            const confPw = document.getElementById('cpConfirmInput').value;
+
+            if (newPw.length < 4) { showToast('New password must be at least 4 characters.', 'error'); return; }
+            if (newPw !== confPw) { showToast('New password and confirm password do not match.', 'error'); return; }
+
+            const mobile = currentUserSession.mobile;
+            const localMap = getLocalAccountsMap();
+            let account = localMap[mobile];
+            if (!account && window.cloudBridge?.ready) {
+                account = await window.cloudBridge.getCloudAccountData.parties.find(p => (p.gst || '').toLowerCase() === gstVal);
+            if (!matched && phoneVal.length >= 6) matched = appData.parties.find(p => (p.phone || '').toLowerCase() === phoneVal);
+            if (!matched && nameVal.length >= 2) matched = appData.parties.find(p => p.name.toLowerCase() === nameVal);
+
+            if (matched) {
+                document.getElementById('billSelectedPartyId').value = matched.id;
+                if (!document.getElementById('billPartyName').value) document.getElementById('billPartyName').value = matched.name;
+                if (!document.getElementById('billPartyPhone').value && matched.phone) document.getElementById('billPartyPhone').value = matched.phone;
+                if (!document.getElementById('billPartyGst').value && matched.gst) document.getElementById('billPartyGst').value = matched.gst;
+                updatePartyOldPendingBanner(matched);
+            } else {
+                document.getElementById('billSelectedPartyId').value = '';
+                document.getElementById('selectedPartyBanner').classList.add('hidden');
+                recalculateBill();
+            }
+        }
+
+        function updatePartyOldPendingBanner(party) {
+            const banner = document.getElementById('selectedPartyBanner');
+            const fin = getPartyFinancials(party.id);
+            banner.classList.remove('hidden');
+            document.getElementById('bannerPartyName').textContent = party.name;
+            document.getElementById('bannerPartyAddress').textContent = `GSTIN: ${party.gst || 'Unregistered'} • Ph: ${party.phone \vert{}\vert{} 'N/A'}${party.address ? '• ' + party.address : ''}`;
+            document.getElementById('bannerPartyPending').textContent = formatINR(fin.netPending);
+
+            const listEl = document.getElementById('bannerPendingInvoicesList');
+            if (fin.pendingInvoices.length === 0) {
+                listEl.innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check mr-1"></i> All previous invoices are CLEARED (₹0 pending).</span>`;
+            } else {
+                listEl.innerHTML = `<span class="font-bold text-rose-800 mr-1">Pending Invoices:</span>` + fin.pendingInvoices.map(pi => `
+                    <span class="px-2 py-0.5 rounded-md bg-white border border-rose-300 text-rose-700 font-mono font-bold text-[11px]">
+                        ${escapeHTML(pi.invoiceNo)}:${formatINR(pi.remaining)} remaining
+                    </span>
+                `).join('');
+            }
+            recalculateBill();
+        }
+
+        document.addEventListener('click', function(e) {
+            const searchInp = document.getElementById('billPartySearchInput');
+            const dropdown = document.getElementById('billPartyDropdown');
+            if (searchInp && dropdown && !searchInp.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+            }
+        });
+
+        function addBillItemRow() {
+            const defaultProd = appData.products[0];
+            billRows.push({
+                productId: defaultProd ? defaultProd.id : '',
+                customName: defaultProd ? defaultProd.name : '',
+                qty: 1,
+                rate: defaultProd ? defaultProd.rate : 0
+            });
+            renderBillRows();
+        }
+
+        function removeBillItemRow(idx) {
+            if (billRows.length === 1) { showToast('At least 1 item is required on an invoice.', 'warning'); return; }
+            billRows.splice(idx, 1);
+            renderBillRows();
+        }
+
+        function onBillItemSelectChange(idx, prodId) {
+            billRows[idx].productId = prodId;
+            const prod = appData.products.find(p => p.id === prodId);
+            if (prod) {
+                billRows[idx].customName = prod.name;
+                billRows[idx].rate = prod.rate;
+            }
+            renderBillRows();
+        }
+
+        function onBillItemCustomNameChange(idx, val) {
+            billRows[idx].customName = val;
+            const matchedProd = appData.products.find(p => p.name.toLowerCase() === val.trim().toLowerCase());
+            if (matchedProd) {
+                billRows[idx].productId = matchedProd.id;
+                billRows[idx].rate = matchedProd.rate;
+                renderBillRows();
+            } else {
+                billRows[idx].productId = '';
+            }
+        }
+
+        function onBillItemQtyChange(idx, val) {
+            billRows[idx].qty = Math.max(1, Number(val) || 1);
+            renderBillRows();
+        }
+
+        function onBillItemRateChange(idx, val) {
+            billRows[idx].rate = Math.max(0, Number(val) || 0);
+            renderBillRows();
+        }
+
+        function renderBillRows() {
+            const tbody = document.getElementById('billItemsBody');
+            if (!tbody) return;
+            const hasStockItems = appData.products.length > 0;
+
+            tbody.innerHTML = billRows.map((row, idx) => {
+                const lineAmt = Number(row.qty) * Number(row.rate);
+                const stockSelectHtml = hasStockItems ? `
+                    <select onchange="onBillItemSelectChange(${idx}, this.value)" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold text-xs text-slate-800 mb-1">
+                        <option value="">-- Select from Inventory or Type Below --</option>
+                        ${appData.products.map(p => `
+                            <option value="${p.id}" ${p.id === row.productId ? 'selected' : ''}>
+                                ${escapeHTML(p.name)} (Stock: ${p.stock} ${escapeHTML(p.unit)})
+                            </option>
+                        `).join('')}
+                    </select>
+                ` : '';
+
+                return `
+                    <tr>
+                        <td class="py-2.5 pr-2">
+                            ${stockSelectHtml}
+                            <input type="text" value="${escapeHTML(row.customName \vert{}\vert{} '')}" oninput="onBillItemCustomNameChange(${idx}, this.value)" placeholder="Enter item / product name..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-semibold text-xs text-slate-800">
+                        </td>
+                        <td class="py-2.5 px-2">
+                            <input type="number" min="1" value="${row.qty}" onchange="onBillItemQtyChange(${idx}, this.value)" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-center font-bold text-slate-900">
+                        </td>
+                        <td class="py-2.5 px-2">
+                            <input type="number" min="0" step="0.01" value="${row.rate}" onchange="onBillItemRateChange(${idx}, this.value)" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-right font-bold text-slate-900">
+                        </td>
+                        <td class="py-2.5 px-2 text-right font-extrabold text-slate-900">${formatINR(lineAmt)}</td>
+                        <td class="py-2.5 pl-2 text-center">
+                            <button type="button" onclick="removeBillItemRow(${idx})" class="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            recalculateBill();
+        }
+
+        function setGstPreset(pct) {
+            gstInputMode = 'percent';
+            document.getElementById('billGstPercent').value = pct;
+            highlightGstBtn(`gstBtn-${pct}`); recalculateBill(); }  function enableCustomGst() { gstInputMode = 'percent'; highlightGstBtn('gstBtn-custom'); const inp = document.getElementById('billGstPercent'); inp.focus(); inp.select(); }  function onGstPercentInput() { gstInputMode = 'percent'; recalculateBill(); }  function onManualGstAmountInput() { gstInputMode = 'manual_amount'; highlightGstBtn('gstBtn-custom'); recalculateBill(); }  function highlightGstBtn(activeId) { document.querySelectorAll('.gst-preset-btn').forEach(btn => { btn.classList.remove('border-amber-500', 'bg-amber-500', 'text-slate-950'); btn.classList.add('border-slate-300', 'bg-white', 'text-slate-700'); }); const el = document.getElementById(activeId); if (el) { el.classList.remove('border-slate-300', 'bg-white', 'text-slate-700'); el.classList.add('border-amber-500', 'bg-amber-500', 'text-slate-950'); } }  function recalculateBill() { const subtotal = billRows.reduce((s, r) => s + (Number(r.qty) * Number(r.rate)), 0); const gstType = document.querySelector('input[name="gstType"]:checked')?.value \vert{}\vert{} 'CGST_SGST';  let gstPct = Number(document.getElementById('billGstPercent').value) \vert{}\vert{} 0; let gstAmount = 0;  if (gstInputMode === 'manual_amount') { gstAmount = Number(document.getElementById('billManualGstAmount').value) \vert{}\vert{} 0; gstPct = subtotal > 0 ? Math.round((gstAmount / subtotal) * 10000) / 100 : 0; document.getElementById('billGstPercent').value = gstPct; } else { gstAmount = Math.round(((subtotal * gstPct) / 100) * 100) / 100; document.getElementById('billManualGstAmount').value = gstAmount; }  const grandTotal = subtotal + gstAmount;  document.getElementById('calcSubtotal').textContent = formatINR(subtotal); if (gstAmount === 0) { document.getElementById('calcGstLabel').textContent = 'GST (₹0 - Exempt):'; } else if (gstType === 'CGST_SGST') { const half = (gstPct / 2).toFixed(2).replace(/\.00$/, ''); document.getElementById('calcGstLabel').textContent = `GST ${gstPct}% (CGST ${half}\% + SGST${half}%):`;
+            } else {
+                document.getElementById('calcGstLabel').textContent = `IGST (${gstPct}\%):`; } document.getElementById('calcGstAmount').textContent = formatINR(gstAmount); document.getElementById('calcGrandTotal').textContent = formatINR(grandTotal);  const paid = Number(document.getElementById('billAmountPaid').value) \vert{}\vert{} 0; const billBalance = Math.max(0, grandTotal - paid); document.getElementById('calcBillBalance').textContent = formatINR(billBalance);  const pid = document.getElementById('billSelectedPartyId').value; const prevPending = pid ? getPartyFinancials(pid).netPending : 0; document.getElementById('calcRefOldPending').textContent = formatINR(prevPending); document.getElementById('calcNewPartyTotalPending').textContent = formatINR(prevPending + billBalance); }  function fillFullPaid() { const subtotal = billRows.reduce((s, r) => s + (Number(r.qty) * Number(r.rate)), 0); const gstAmount = Number(document.getElementById('billManualGstAmount').value) \vert{}\vert{} 0; const grandTotal = subtotal + gstAmount; document.getElementById('billAmountPaid').value = Math.round(grandTotal * 100) / 100; recalculateBill(); }  function saveInvoice() { let partyId = document.getElementById('billSelectedPartyId').value; const enteredName = (document.getElementById('billPartyName').value \vert{}\vert{} '').trim(); const enteredPhone = (document.getElementById('billPartyPhone').value \vert{}\vert{} '').trim(); const enteredGst = (document.getElementById('billPartyGst').value \vert{}\vert{} '').trim().toUpperCase();  if (!partyId && !enteredName) { showToast('Please enter Party Name, Mobile Number, or GSTIN first.', 'error'); return; }  if (!partyId && enteredName) { const newParty = { id: 'C-' + Date.now(), name: enteredName, phone: enteredPhone \vert{}\vert{} 'N/A', gst: enteredGst, address: '', oldPending: 0, oldPaid: 0 }; appData.parties.push(newParty); partyId = newParty.id; }  const validItems = billRows.filter(r => (r.productId \vert{}\vert{} (r.customName && r.customName.trim())) && r.qty > 0); if (validItems.length === 0) { showToast('Please add at least 1 valid item to the invoice.', 'error'); return; }  const preparedItems = validItems.map(r => { const prod = r.productId ? appData.products.find(p => p.id === r.productId) : null; if (prod) prod.stock = Math.max(0, Number(prod.stock) - Number(r.qty)); return { productId: r.productId \vert{}\vert{} '', name: (r.customName && r.customName.trim()) ? r.customName.trim() : (prod ? prod.name : 'Item'), qty: Number(r.qty), rate: Number(r.rate), amount: Number(r.qty) * Number(r.rate) }; });  const subtotal = preparedItems.reduce((s, i) => s + i.amount, 0); const gstPercent = Number(document.getElementById('billGstPercent').value) \vert{}\vert{} 0; const gstAmount = Number(document.getElementById('billManualGstAmount').value) \vert{}\vert{} 0; const gstType = document.querySelector('input[name="gstType"]:checked')?.value \vert{}\vert{} 'CGST_SGST'; const grandTotal = subtotal + gstAmount; const amountPaid = Number(document.getElementById('billAmountPaid').value) \vert{}\vert{} 0;  const newInvoice = { id: 'INV-' + Date.now(), invoiceNo: document.getElementById('billInvoiceNo').value.trim() \vert{}\vert{} generateNextInvoiceNo(), date: document.getElementById('billDate').value \vert{}\vert{} getTodayISO(), partyId, items: preparedItems, subtotal, gstPercent, gstType, gstAmount, grandTotal, amountPaid, paymentMode: document.getElementById('billPaymentMode').value, orderStatus: document.getElementById('billOrderStatus').value };  appData.invoices.unshift(newInvoice); billRows = []; clearBillPartySelection(); saveState(); showToast(`Invoice ${newInvoice.invoiceNo} saved successfully!`);
+            openInvoicePrint(newInvoice.id);
+            initBillingForm();
+        }
+
+        // PARTY LEDGER & INVOICE EDITING
+        function openPartyModal(partyId = null) {
+            document.getElementById('partyForm').reset();
+            document.getElementById('editPartyId').value = '';
+            document.getElementById('partyModalTitle').textContent = 'Add New Party / Wholesale Customer';
+            if (partyId) {
+                const p = appData.parties.find(x => x.id === partyId);
+                if (p) {
+                    document.getElementById('partyModalTitle').textContent = 'Edit Party Details';
+                    document.getElementById('editPartyId').value = p.id;
+                    document.getElementById('partyNameInput').value = p.name;
+                    document.getElementById('partyPhoneInput').value = p.phone;
+                    document.getElementById('partyGstInput').value = p.gst || '';
+                    document.getElementById('partyAddressInput').value = p.address || '';
+                    document.getElementById('partyOldPendingInput').value = p.oldPending || 0;
+                    document.getElementById('partyOldPaidInput').value = p.oldPaid || 0;
+                }
+            }
+            openModal('partyModal');
+        }
+
+        function saveParty(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editPartyId').value;
+            const partyObj = {
+                id: editId || 'C-' + Date.now(),
+                name: document.getElementById('partyNameInput').value.trim(),
+                phone: document.getElementById('partyPhoneInput').value.trim(),
+                gst: document.getElementById('partyGstInput').value.trim().toUpperCase(),
+                address: document.getElementById('partyAddressInput').value.trim(),
+                oldPending: Number(document.getElementById('partyOldPendingInput').value) || 0,
+                oldPaid: Number(document.getElementById('partyOldPaidInput').value) || 0
+            };
+
+            if (editId) {
+                const idx = appData.parties.findIndex(p => p.id === editId);
+                if (idx !== -1) appData.parties[idx] = partyObj;
+                showToast('Party details updated!');
+            } else {
+                appData.parties.push(partyObj);
+                showToast('New party added!');
+            }
+            closeModal('partyModal');
+            saveState();
+        }
+
+        function renderPartiesTable() {
+            const query = (document.getElementById('partySearchInput').value || '').toLowerCase();
+            const filter = document.getElementById('partyPendingFilter').value;
+            const tbody = document.getElementById('partiesTableBody');
+
+            const filtered = appData.parties.filter(p => {
+                const matchText = p.name.toLowerCase().includes(query) ||
+                    (p.phone || '').toLowerCase().includes(query) ||
+                    (p.gst || '').toLowerCase().includes(query);
+                if (!matchText) return false;
+                const fin = getPartyFinancials(p.id);
+                if (filter === 'pending') return fin.netPending > 0.01;
+                if (filter === 'clear') return fin.netPending <= 0.01;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No parties found. Click "+ Add New Party" to create one.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(p => {
+                const fin = getPartyFinancials(p.id);
+                const pendingBadgesHtml = fin.pendingInvoices.length > 0
+                    ? fin.pendingInvoices.map(pi => `
+                        <span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded bg-rose-50 border border-rose-200 text-rose-700 font-mono text-[11px] font-bold">
+                            ${escapeHTML(pi.invoiceNo)}:${formatINR(pi.remaining)}
+                        </span>
+                    `).join('')
+                    : `<span class="text-xs font-bold text-emerald-600"><i class="fa-solid fa-check-circle mr-1"></i>All Invoices Cleared</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4
